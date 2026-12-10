@@ -1,10 +1,11 @@
 
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
+const User = require('../models/User');
 
-const protect = (req, res, next) => {
+const protect = async (req, res, next) => {
     try {
-        // Check whether authorization header exists
+        // Check authorization header
         const authHeader = req.headers.authorization;
 
         if (!authHeader) {
@@ -13,7 +14,7 @@ const protect = (req, res, next) => {
             });
         }
 
-        // Check Bearer token format
+        // Validate Bearer token format
         const parts = authHeader.split(' ');
 
         if (
@@ -28,22 +29,22 @@ const protect = (req, res, next) => {
 
         const token = parts[1];
 
-        // Check JWT secret configuration
+        // Check JWT secret
         if (!process.env.JWT_SECRET) {
-            console.error('JWT_SECRET is missing in environment variables.');
+            console.error('JWT_SECRET is missing.');
 
             return res.status(500).json({
                 message: 'Server authentication configuration error.'
             });
         }
 
-        // Verify JWT token
+        // Verify token
         const decoded = jwt.verify(
             token,
             process.env.JWT_SECRET
         );
 
-        // Validate user ID inside token
+        // Validate user ID
         if (
             !decoded.id ||
             !mongoose.Types.ObjectId.isValid(decoded.id)
@@ -53,7 +54,30 @@ const protect = (req, res, next) => {
             });
         }
 
-        // Attach authenticated user to request
+        // Find authenticated user
+        const user = await User.findById(decoded.id).select(
+            'passwordChangedAt'
+        );
+
+        if (!user) {
+            return res.status(401).json({
+                message: 'User no longer exists. Please login again.'
+            });
+        }
+
+        // Reject tokens issued before password change
+        if (user.passwordChangedAt) {
+            const passwordChangedTimestamp =
+                Math.floor(user.passwordChangedAt.getTime() / 1000);
+
+            if (decoded.iat < passwordChangedTimestamp) {
+                return res.status(401).json({
+                    message: 'Password changed. Please login again.'
+                });
+            }
+        }
+
+        // Attach authenticated user ID
         req.user = {
             id: decoded.id
         };

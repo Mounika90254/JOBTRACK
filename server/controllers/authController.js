@@ -29,7 +29,6 @@ const registerUser = async (req, res) => {
     try {
         const { name, email, password } = req.body;
 
-        // Check required fields
         if (
             typeof name !== 'string' ||
             typeof email !== 'string' ||
@@ -46,14 +45,12 @@ const registerUser = async (req, res) => {
         const cleanName = name.trim();
         const cleanEmail = email.trim().toLowerCase();
 
-        // Validate name
         if (cleanName.length < 2 || cleanName.length > 50) {
             return res.status(400).json({
                 message: 'Name must contain 2 to 50 characters.'
             });
         }
 
-        // Validate email
         const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
         if (!emailPattern.test(cleanEmail)) {
@@ -62,14 +59,15 @@ const registerUser = async (req, res) => {
             });
         }
 
-        // Validate password
-        if (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
+        if (
+            password.length < 8 ||
+            Buffer.byteLength(password, 'utf8') > 72
+        ) {
             return res.status(400).json({
                 message: 'Password must contain at least 8 characters and cannot exceed 72 bytes.'
             });
         }
 
-        // Check existing account
         const existingUser = await User.findOne({
             email: cleanEmail
         });
@@ -80,7 +78,6 @@ const registerUser = async (req, res) => {
             });
         }
 
-        // Hash password before saving
         const hashedPassword = await bcrypt.hash(password, 10);
 
         const user = await User.create({
@@ -266,6 +263,9 @@ const changePassword = async (req, res) => {
         }
 
         user.password = await bcrypt.hash(newPassword, 10);
+
+        // Record password change time to invalidate older JWT tokens
+        user.passwordChangedAt = new Date(Date.now() - 1000);
 
         await user.save();
 

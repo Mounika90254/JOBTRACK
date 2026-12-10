@@ -29,6 +29,11 @@ const userSchema = new mongoose.Schema({
         required: [true, 'Password is required'],
         minlength: [8, 'Password must contain at least 8 characters'],
         maxlength: [100, 'Password is too long']
+    },
+
+    passwordChangedAt: {
+        type: Date,
+        default: null
     }
 
 }, {
